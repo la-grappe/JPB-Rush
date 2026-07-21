@@ -18,13 +18,34 @@ importe les ressources et régénère les `uid` / le cache `.godot/` (ignoré pa
 
 ### Smoke-test rapide en ligne de commande
 
-Charge le projet sans ouvrir la fenêtre — utile pour repérer une erreur de parse GDScript :
+> **Premier lancement sur un clone neuf : importer d'abord.** Le cache des classes globales
+> (`.godot/global_script_class_cache.cfg`, ignoré par git) n'existe pas encore, donc les
+> `class_name` ne sont pas enregistrés et le test de parse ci-dessous remonte de fausses erreurs
+> « Could not find type "Player"/"Station"/… ». Générer le cache une fois :
+>
+> ```bash
+> godot --headless --import --path .
+> ```
+>
+> (Ouvrir le projet dans l'éditeur une fois produit le même effet.)
+
+Charger ensuite le projet sans ouvrir la fenêtre — repère les erreurs de parse GDScript :
 
 ```bash
 godot --headless --quit --path .
 ```
 
 Aucune erreur en console = les scripts et la scène se chargent correctement.
+
+Test d'exécution (instancie `Main.tscn`, lance `_ready`/`_process`) — ici ~50 s de jeu
+simulées à delta fixe pour couvrir spawn, expiration des timers et game over :
+
+```bash
+godot --headless --path . --fixed-fps 60 --quit-after 3000
+```
+
+Le mode headless ne simule **aucune entrée** : il valide le chargement et l'exécution, mais le
+playtest interactif (F5, boucle stock → quai → chargement) reste à faire à la main.
 
 ## Contrôles
 
