@@ -65,10 +65,28 @@ Le mapping est défini dans `project.godot` (section `[input]`) et reste éditab
 ## Boucle de jeu (slice)
 
 Commande apparaît (haut) → **stock** (gauche) : B1 pour ramasser la charge → **quai** (droite) :
-B2/B3 pour déclencher le mini-jeu de chargement → placer les caisses dans le volume du camion
-(joystick pour bouger, B3 pour tourner, B2 pour poser, B6 pour annuler) → toutes les caisses
-posées avant la fin du timer = camion livré, score marqué. **Game over à 3 camions ratés**
-(B1/B3/Entrée pour rejouer).
+B2/B3 pour déclencher le mini-jeu de chargement.
+
+### Mini-jeu de chargement (puzzle de rangement)
+
+Le camion a une grille (VL 6×4, PL 8×6). Une **file de caisses** aux formes variées doit y être
+rangée. Les formes sont définies dans `scripts/CrateShapes.gd` : `dot`, `duo`, `line3`, `square`,
+`ell` (L), `tee` (T).
+
+- Les **N premières caisses sont OBLIGATOIRES** (N = `order.crates_required`, 3 à 5 selon le
+  camion) ; les **2-3 suivantes sont des caisses BONUS** (facultatives, tirent vers le blanc à
+  l'écran). La file est calibrée pour rester toujours rangeable (obligatoires ≤ ~60 % du volume).
+- Contrôles : **joystick** déplace le curseur (l'ancre de la pièce), **B3** tourne la pièce (4
+  orientations, ré-ajustée pour rester dans la grille), **B2** pose si la place est libre, **B6**
+  annule la dernière caisse posée. Le fantôme est **vert** si posable, **rouge** sinon. Un aperçu
+  « À VENIR » montre les prochaines formes.
+- **B1 = faire partir le camion** : disponible dès que les obligatoires sont posées ; termine en
+  succès immédiat avec le chargement en cours (bonus de temps maximal).
+- Fin : file épuisée **ou** B1 après obligatoires = **succès**. Timer à 0 = succès si les
+  obligatoires sont posées, sinon **camion raté**. Plus le camion est rempli, plus le bonus de
+  remplissage est élevé (`fill_ratio × 250` au score).
+
+**Game over à 3 camions ratés** (B1/B3/Entrée pour rejouer).
 
 ## Architecture
 

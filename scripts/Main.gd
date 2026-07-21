@@ -80,11 +80,38 @@ func _tick_spawner(delta: float) -> void:
 
 func _spawn_order() -> void:
 	_order_counter += 1
-	var crates := randi_range(2, 4)
 	var vehicle := Order.Vehicle.PL if randf() < 0.25 else Order.Vehicle.VL
 	var deadline := 30.0
-	var order := Order.new(_order_counter, BUData.EVENT_SERVICES, vehicle, crates, deadline)
+	# Créée d'abord pour connaître la grille du camion, puis on calibre la file de caisses.
+	var order := Order.new(_order_counter, BUData.EVENT_SERVICES, vehicle, 1, deadline)
+	var grid: Vector2i = order.truck_grid()
+	var capacity := grid.x * grid.y
+
+	# Formes OBLIGATOIRES : 3 à 5 pièces. On empile jusqu'à ~40 % de la capacité (soft_cap),
+	# sans jamais dépasser ~60 % (hard_cap) → la file reste toujours rangeable.
+	var soft_cap := int(capacity * 0.40)
+	var hard_cap := int(capacity * 0.60)
+	var mandatory: Array = []
+	var mand_cells := 0
+	while mandatory.size() < 5:
+		var id := _random_shape_id()
+		var n: int = CrateShapes.cell_count(CrateShapes.SHAPES[id])
+		if mandatory.size() >= 3 and (mand_cells >= soft_cap or mand_cells + n > hard_cap):
+			break
+		mandatory.append(id)
+		mand_cells += n
+
+	# Formes BONUS : 2 à 3 pièces supplémentaires (remplissage facultatif).
+	var bonus: Array = []
+	for _b in range(randi_range(2, 3)):
+		bonus.append(_random_shape_id())
+
+	order.crates_required = mandatory.size()
+	order.set_shapes(mandatory + bonus)
 	GameState.add_order(order)
+
+func _random_shape_id() -> String:
+	return CrateShapes.SHAPE_IDS[randi() % CrateShapes.SHAPE_IDS.size()]
 
 # --- Timers des commandes (overworld uniquement) ---------------------------
 
@@ -144,7 +171,7 @@ func _on_loading_finished(success: bool, fill_ratio: float) -> void:
 	if order == null:
 		return
 	if success:
-		var gained := 100 + int(fill_ratio * 150.0) + int(maxf(order.time_left, 0.0) * 5.0)
+		var gained := 100 + int(fill_ratio * 250.0) + int(maxf(order.time_left, 0.0) * 4.0)
 		GameState.complete_order(order, gained)
 	else:
 		GameState.fail_order(order)

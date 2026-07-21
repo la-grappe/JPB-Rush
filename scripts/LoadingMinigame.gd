@@ -1,64 +1,72 @@
 class_name LoadingMinigame
 extends Control
 
-# Mini-jeu de chargement — VERSION SIMPLIFIÉE (itérable vers un vrai Tetris ensuite).
-# Le joueur place chaque caisse (footprint 2×1, orientable) dans la grille du volume
-# camion. Toutes les caisses requises posées avant l'expiration du timer = succès ;
-# le taux de remplissage donne un bonus. Aucune physique : maths entières sur grille.
+# Mini-jeu de chargement — puzzle de rangement. Le joueur place une file de caisses aux
+# formes variées (voir CrateShapes) dans la grille du volume camion. Les premières caisses
+# (order.crates_required) sont OBLIGATOIRES ; les suivantes sont des BONUS qui augmentent le
+# remplissage — donc le score. Aucune physique : maths entières sur grille.
+#
+# Contrôles : joystick = déplacer le curseur (ancre) ; B3 = tourner ; B2 = poser ;
+# B6 = annuler la dernière ; B1 = FAIRE PARTIR le camion (dès que les obligatoires sont posées).
 
 signal finished(success, fill_ratio)
 
 var _order = null
 var cols: int = 6
 var rows: int = 4
-var crates_required: int = 3
+var mandatory: int = 3             # nb de caisses obligatoires (= order.crates_required)
+var _queue: Array = []             # ids de formes à poser, dans l'ordre
 
 var _occupied := []                # bool par cellule, index = y*cols + x
-var _pieces := []                  # Array[Array[Vector2i]] — pour annuler la dernière
+var _cell_color := []              # Color par cellule (rendu des pièces posées)
+var _placed := []                  # pile : Array[Array[Vector2i]] cellules absolues posées
 var _cursor := Vector2i(0, 0)
-var _orient: int = 0               # 0 = 2 large (horizontal), 1 = 2 haut (vertical)
+var _rot: int = 0                  # rotations 90° horaire de la pièce courante
+var _i: int = 0                    # index de la pièce courante dans _queue
 var _done: bool = false
 
 var _cell_px: float = 64.0
 var _grid_origin := Vector2.ZERO
 
-var _timer_label: Label
+var _title_label: Label
 var _info_label: Label
+var _bonus_label: Label
+var _fill_label: Label
+var _timer_label: Label
 
 func setup(order) -> void:
 	_order = order
 	var grid: Vector2i = order.truck_grid()
 	cols = grid.x
 	rows = grid.y
-	crates_required = order.crates_required
+	mandatory = order.crates_required
+	_queue = order.crate_shapes.duplicate()
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_occupied.resize(cols * rows)
 	_occupied.fill(false)
+	_cell_color.resize(cols * rows)
+	_cell_color.fill(Color(0, 0, 0, 0))
 	_compute_layout()
+	_clamp_cursor()
 
-	var title := Label.new()
-	title.text = "CHARGEMENT — %s" % _order.vehicle_name()
-	title.position = Vector2(_grid_origin.x, _grid_origin.y - 96)
-	title.add_theme_font_size_override("font_size", 28)
-	add_child(title)
+	_title_label = _make_label(-120, 28)
+	_title_label.text = "CHARGEMENT — %s" % _order.vehicle_name()
+	_info_label = _make_label(-88, 18)
+	_bonus_label = _make_label(-64, 18)
+	_fill_label = _make_label(-40, 18)
+	_timer_label = _make_label(-16, 18)
 
-	_info_label = Label.new()
-	_info_label.position = Vector2(_grid_origin.x, _grid_origin.y - 60)
-	_info_label.add_theme_font_size_override("font_size", 18)
-	add_child(_info_label)
+	var hint := _make_label(rows * _cell_px + 16, 16)
+	hint.text = "Joystick: déplacer   B3: tourner   B2: poser   B6: annuler   B1: faire partir (obligatoires OK)"
 
-	_timer_label = Label.new()
-	_timer_label.position = Vector2(_grid_origin.x, _grid_origin.y - 34)
-	_timer_label.add_theme_font_size_override("font_size", 18)
-	add_child(_timer_label)
-
-	var hint := Label.new()
-	hint.text = "Joystick: déplacer   B3: tourner   B2: poser   B6: annuler"
-	hint.position = Vector2(_grid_origin.x, _grid_origin.y + rows * _cell_px + 16)
-	hint.add_theme_font_size_override("font_size", 16)
-	add_child(hint)
+func _make_label(dy: float, fs: int) -> Label:
+	var l := Label.new()
+	l.position = Vector2(_grid_origin.x, _grid_origin.y + dy)
+	l.add_theme_font_size_override("font_size", fs)
+	add_child(l)
+	return l
 
 func _compute_layout() -> void:
 	var max_w := 720.0
@@ -72,14 +80,22 @@ func _process(delta: float) -> void:
 		return
 	_order.time_left -= delta
 	if _order.time_left <= 0.0:
-		_finish(false)
+		# Timer écoulé : succès seulement si les obligatoires sont posées.
+		_finish(_mandatory_done())
 		return
 	_handle_input()
 	_update_labels()
 	queue_redraw()
 
+func _mandatory_done() -> bool:
+	return _i >= mandatory
+
+# --- Entrées ---------------------------------------------------------------
+
 func _handle_input() -> void:
-	var fw := _footprint_size()
+	if _i >= _queue.size():
+		_finish(true)            # file épuisée : toutes les caisses sont posées
+		return
 	if Input.is_action_just_pressed("move_left"):
 		_cursor.x -= 1
 	elif Input.is_action_just_pressed("move_right"):
@@ -89,27 +105,39 @@ func _handle_input() -> void:
 	elif Input.is_action_just_pressed("move_down"):
 		_cursor.y += 1
 	if Input.is_action_just_pressed("action"):
-		_orient = 1 - _orient
-		fw = _footprint_size()
-	_cursor.x = clampi(_cursor.x, 0, cols - fw.x)
-	_cursor.y = clampi(_cursor.y, 0, rows - fw.y)
+		_rot = (_rot + 1) % 4
+	_clamp_cursor()
 	if Input.is_action_just_pressed("drop"):
 		_try_place()
 	if Input.is_action_just_pressed("cancel"):
 		_undo_last()
+	if Input.is_action_just_pressed("pick") and _mandatory_done():
+		_finish(true)            # « faire partir le camion » avec le chargement actuel
 
-func _footprint_size() -> Vector2i:
-	return Vector2i(2, 1) if _orient == 0 else Vector2i(1, 2)
+# --- Pièce courante --------------------------------------------------------
 
-func _footprint_cells(origin: Vector2i) -> Array:
+func _current_offsets() -> Array:
+	if _i < 0 or _i >= _queue.size():
+		return []
+	return CrateShapes.rotated(CrateShapes.SHAPES[_queue[_i]], _rot)
+
+func _clamp_cursor() -> void:
+	var offs := _current_offsets()
+	if offs.is_empty():
+		return
+	var bb := CrateShapes.size_of(offs)
+	_cursor.x = clampi(_cursor.x, 0, maxi(0, cols - bb.x))
+	_cursor.y = clampi(_cursor.y, 0, maxi(0, rows - bb.y))
+
+func _abs_cells(anchor: Vector2i) -> Array:
 	var cells := []
-	var fw := _footprint_size()
-	for dx in range(fw.x):
-		for dy in range(fw.y):
-			cells.append(Vector2i(origin.x + dx, origin.y + dy))
+	for o in _current_offsets():
+		cells.append(anchor + o)
 	return cells
 
 func _is_valid(cells: Array) -> bool:
+	if cells.is_empty():
+		return false
 	for c in cells:
 		if c.x < 0 or c.y < 0 or c.x >= cols or c.y >= rows:
 			return false
@@ -118,21 +146,43 @@ func _is_valid(cells: Array) -> bool:
 	return true
 
 func _try_place() -> void:
-	var cells := _footprint_cells(_cursor)
+	var cells := _abs_cells(_cursor)
 	if not _is_valid(cells):
 		return
+	var col := _piece_color(_i)
 	for c in cells:
-		_occupied[c.y * cols + c.x] = true
-	_pieces.append(cells)
-	if _pieces.size() >= crates_required:
+		var idx: int = c.y * cols + c.x
+		_occupied[idx] = true
+		_cell_color[idx] = col
+	_placed.append(cells)
+	_i += 1
+	_rot = 0
+	_clamp_cursor()
+	if _i >= _queue.size():
 		_finish(true)
 
 func _undo_last() -> void:
-	if _pieces.is_empty():
+	if _placed.is_empty():
 		return
-	var cells: Array = _pieces.pop_back()
+	var cells: Array = _placed.pop_back()
 	for c in cells:
-		_occupied[c.y * cols + c.x] = false
+		var idx: int = c.y * cols + c.x
+		_occupied[idx] = false
+		_cell_color[idx] = Color(0, 0, 0, 0)
+	_i -= 1
+	_rot = 0
+	_clamp_cursor()
+
+# Couleur BU, légèrement teintée par forme ; les caisses BONUS tirent vers le blanc pour
+# se distinguer visuellement des obligatoires.
+func _piece_color(queue_index: int) -> Color:
+	var base: Color = _order.color()
+	var shape_id: String = _queue[queue_index]
+	var tint := float(CrateShapes.SHAPE_IDS.find(shape_id)) * 0.04
+	var c := base.lightened(tint)
+	if queue_index >= mandatory:
+		c = c.lerp(Color(1, 1, 1), 0.35)
+	return c
 
 func _fill_ratio() -> float:
 	var filled := 0
@@ -148,23 +198,50 @@ func _finish(success: bool) -> void:
 	finished.emit(success, _fill_ratio())
 
 func _update_labels() -> void:
-	_info_label.text = "Caisses posées : %d / %d" % [_pieces.size(), crates_required]
+	var mand_placed := mini(_i, mandatory)
+	var bonus_placed := maxi(_i - mandatory, 0)
+	_info_label.text = "Obligatoires : %d / %d" % [mand_placed, mandatory]
+	_bonus_label.text = "Bonus posées : %d" % bonus_placed
+	_fill_label.text = "Remplissage : %d %%" % int(round(_fill_ratio() * 100.0))
 	_timer_label.text = "Temps : %4.1f s" % maxf(_order.time_left, 0.0)
+
+# --- Rendu -----------------------------------------------------------------
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.72))
-	var bu_color: Color = _order.color()
-	# Cellules de la grille
+	# Grille + cellules occupées
 	for y in range(rows):
 		for x in range(cols):
+			var idx := y * cols + x
 			var cell_pos := _grid_origin + Vector2(x, y) * _cell_px
 			var r := Rect2(cell_pos, Vector2(_cell_px, _cell_px))
-			if _occupied[y * cols + x]:
-				draw_rect(Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 4)), bu_color)
+			if _occupied[idx]:
+				draw_rect(Rect2(r.position + Vector2(2, 2), r.size - Vector2(4, 4)), _cell_color[idx])
 			draw_rect(r, Color(1, 1, 1, 0.25), false, 2.0)
-	# Fantôme de la caisse en cours
-	var cells := _footprint_cells(_cursor)
-	var ghost := Color(0.6, 1.0, 0.6, 0.55) if _is_valid(cells) else Color(1.0, 0.4, 0.4, 0.55)
-	for c in cells:
-		var gp := _grid_origin + Vector2(c.x, c.y) * _cell_px
-		draw_rect(Rect2(gp + Vector2(2, 2), Vector2(_cell_px, _cell_px) - Vector2(4, 4)), ghost)
+	# Fantôme de la pièce courante (vert = posable, rouge = non)
+	var cells := _abs_cells(_cursor)
+	if not cells.is_empty():
+		var ghost := Color(0.6, 1.0, 0.6, 0.55) if _is_valid(cells) else Color(1.0, 0.4, 0.4, 0.55)
+		for c in cells:
+			var gp := _grid_origin + Vector2(c.x, c.y) * _cell_px
+			draw_rect(Rect2(gp + Vector2(2, 2), Vector2(_cell_px, _cell_px) - Vector2(4, 4)), ghost)
+	_draw_preview()
+
+# Aperçu des 2-3 prochaines formes à droite de la grille.
+func _draw_preview() -> void:
+	var font := ThemeDB.fallback_font
+	var px := _grid_origin.x + cols * _cell_px + 28.0
+	var py := _grid_origin.y
+	var pcell := _cell_px * 0.5
+	draw_string(font, Vector2(px, py - 10), "À VENIR", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, 0.85))
+	var shown := 0
+	var k := _i + 1
+	while k < _queue.size() and shown < 3:
+		var offs: Array = CrateShapes.SHAPES[_queue[k]]
+		var col := _piece_color(k)
+		var row_y := py + shown * (pcell * 3.0)
+		for o in offs:
+			var cp := Vector2(px, row_y) + Vector2(o.x, o.y) * pcell
+			draw_rect(Rect2(cp + Vector2(1, 1), Vector2(pcell, pcell) - Vector2(2, 2)), col)
+		shown += 1
+		k += 1
