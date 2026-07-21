@@ -23,7 +23,7 @@ func _ready() -> void:
 	_orders_label = _make_label(Vector2(430, 44), 18)
 
 	_hint_label = _make_label(Vector2(24, 680), 16)
-	_hint_label.text = "STOCK (gauche) B1 ramasser   •   SAV (bas) réparer les pannes   •   QUAI (droite) B2/B3 charger"
+	_hint_label.text = "J = action : STOCK prendre   •   SAV réparer   •   QUAI charger / déposer   —   L = option (tourner)"
 
 	_notice_label = _make_label(Vector2(430, 96), 22)
 	_notice_label.add_theme_color_override("font_color", Color("ff5a5a"))

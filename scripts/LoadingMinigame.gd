@@ -59,7 +59,7 @@ func _ready() -> void:
 	_timer_label = _make_label(-16, 18)
 
 	var hint := _make_label(rows * _cell_px + 16, 16)
-	hint.text = "Joystick: déplacer   B3: tourner   B2: poser   B6: annuler   B1: faire partir (obligatoires OK)"
+	hint.text = "Joystick: déplacer   L: tourner   J: déposer   H: annuler   K: faire partir (obligatoires OK)"
 
 func _make_label(dy: float, fs: int) -> Label:
 	var l := Label.new()
@@ -105,14 +105,14 @@ func _handle_input() -> void:
 	elif Input.is_action_just_pressed("move_down"):
 		_cursor.y += 1
 	if Input.is_action_just_pressed("action"):
-		_rot = (_rot + 1) % 4
+		_rot = (_rot + 1) % 4    # L (option) = tourner la pièce
 	_clamp_cursor()
-	if Input.is_action_just_pressed("drop"):
-		_try_place()
+	if Input.is_action_just_pressed("pick"):
+		_try_place()             # J (action) = déposer la caisse
 	if Input.is_action_just_pressed("cancel"):
 		_undo_last()
-	if Input.is_action_just_pressed("pick") and _mandatory_done():
-		_finish(true)            # « faire partir le camion » avec le chargement actuel
+	if Input.is_action_just_pressed("drop") and _mandatory_done():
+		_finish(true)            # K = « faire partir le camion » avec le chargement actuel
 
 # --- Pièce courante --------------------------------------------------------
 

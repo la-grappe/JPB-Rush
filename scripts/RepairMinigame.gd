@@ -37,7 +37,7 @@ func _ready() -> void:
 	_title_label.text = "RÉPARATION SAV — %s" % _order.material()
 	_timer_label = _make_label(_bar_pos + Vector2(0, -56), 18)
 	_hint_label = _make_label(_bar_pos + Vector2(0, _bar_size.y + 16), 18)
-	_hint_label.text = "B3 quand le curseur est dans la zone verte"
+	_hint_label.text = "J quand le curseur est dans la zone verte"
 
 func _make_label(pos: Vector2, fs: int) -> Label:
 	var l := Label.new()
@@ -68,7 +68,7 @@ func _process(delta: float) -> void:
 	if _miss_flash > 0.0:
 		_miss_flash -= delta
 
-	if Input.is_action_just_pressed("action"):
+	if Input.is_action_just_pressed("pick"):
 		if _cursor_t >= _zone_start and _cursor_t <= _zone_start + ZONE_WIDTH:
 			_finish(true)
 			return

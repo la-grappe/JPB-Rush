@@ -52,12 +52,15 @@ playtest interactif (F5, boucle stock → quai → chargement) reste à faire à
 | Entrée | Clavier (dev) | Manette (borne) | Action |
 | :-- | :-- | :-- | :-- |
 | Déplacement | Flèches / WASD | Stick / D-pad | Déplacer l'avatar |
-| B1 `pick` | J | Bouton 0 | Ramasser au **stock** |
-| B2 `drop` | K | Bouton 1 | Charger au **quai** / poser une caisse |
-| B3 `action` | L | Bouton 2 | Valider / **tourner** la caisse en chargement |
+| **B1 `pick` (ACTION)** | **J** | Bouton 0 | **Action de zone** : prendre au **stock** • réparer au **SAV** • charger au **quai** • **déposer** une caisse en chargement |
+| B2 `drop` | K | Bouton 1 | **Faire partir le camion** en chargement (dès que les obligatoires sont posées) |
+| **B3 `action` (OPTION)** | **L** | Bouton 2 | **Option** : **tourner** la caisse en chargement |
 | B4 `sprint` | Espace | Bouton 3 | Sprint (réservé, actif) |
 | B5 `renfort` | U | Bouton 4 | Renfort (réservé, phases suivantes) |
 | B6 `cancel` | H | Bouton 5 | Annuler la dernière caisse posée |
+
+**Convention : J = bouton d'action de chaque zone, L = bouton option.** Le mapping physique
+(`project.godot`) est inchangé ; c'est le rôle de chaque touche qui a été réattribué dans le code.
 
 Le mapping est défini dans `project.godot` (section `[input]`) et reste éditable via
 **Projet → Paramètres du projet → Contrôles** pour l'ajuster à l'encodeur de la borne.
@@ -73,7 +76,7 @@ chargement.
 Environ **une commande sur trois part en panne** (`order.needs_repair`), signalée par le tag
 `[SAV]` dans la liste des commandes et le marqueur rouge « SAV ! » sur l'avatar qui la porte. Le
 **quai refuse** une caisse en panne. Il faut passer par l'**établi SAV** (centre-bas) : en entrant
-dans la zone, le **mini-jeu de réparation** (barre de timing) se déclenche — appuyer **B3** quand
+dans la zone, le **mini-jeu de réparation** (barre de timing) se déclenche — appuyer **J** quand
 le curseur est dans la zone verte. Réussite = caisse réparée, on repart vers le quai ; un raté
 déplace la zone verte (le martelage ne suffit pas). Le timer de la commande continue de décompter
 pendant la réparation : trop lent = camion raté.
@@ -88,11 +91,11 @@ la grille et se descend façon Tetris. Les formes sont définies dans `scripts/C
 - Les **N premières caisses sont OBLIGATOIRES** (N = `order.crates_required`, 3 à 5 selon le
   camion) ; les **2-3 suivantes sont des caisses BONUS** (facultatives, tirent vers le blanc à
   l'écran). La file est calibrée pour rester toujours rangeable (obligatoires ≤ ~60 % du volume).
-- Contrôles : **joystick** déplace le curseur (l'ancre de la pièce), **B3** tourne la pièce (4
-  orientations, ré-ajustée pour rester dans la grille), **B2** pose si la place est libre, **B6**
-  annule la dernière caisse posée. Le fantôme est **vert** si posable, **rouge** sinon. Un aperçu
-  « À VENIR » montre les prochaines formes.
-- **B1 = faire partir le camion** : disponible dès que les obligatoires sont posées ; termine en
+- Contrôles : **joystick** déplace le curseur (l'ancre de la pièce), **L** (option) tourne la
+  pièce (4 orientations, ré-ajustée pour rester dans la grille), **J** (action) dépose la caisse si
+  la place est libre, **H** annule la dernière caisse posée. Le fantôme est **vert** si posable,
+  **rouge** sinon. Un aperçu « À VENIR » montre les prochaines formes.
+- **K = faire partir le camion** : disponible dès que les obligatoires sont posées ; termine en
   succès immédiat avec le chargement en cours (bonus de temps maximal).
 - Fin : file épuisée **ou** B1 après obligatoires = **succès**. Timer à 0 = succès si les
   obligatoires sont posées, sinon **camion raté**. Plus le camion est rempli, plus le bonus de

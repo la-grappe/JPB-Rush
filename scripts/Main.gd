@@ -155,7 +155,7 @@ func _handle_overworld_input() -> void:
 			player.pick_crates(order.crates_required, order.color())
 			player.set_broken(order.needs_repair)
 			_carried_order = order
-	elif (Input.is_action_just_pressed("drop") or Input.is_action_just_pressed("action")) \
+	elif Input.is_action_just_pressed("pick") \
 			and _quai.player_in_range and player.is_carrying() and _carried_order != null:
 		if _carried_order.needs_repair:
 			_hud.notify("Caisse en panne : passe d'abord par le SAV")
