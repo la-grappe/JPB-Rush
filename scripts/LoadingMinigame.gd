@@ -49,7 +49,7 @@ func _ready() -> void:
 	_cell_color.resize(cols * rows)
 	_cell_color.fill(Color(0, 0, 0, 0))
 	_compute_layout()
-	_clamp_cursor()
+	_spawn_cursor()
 
 	_title_label = _make_label(-120, 28)
 	_title_label.text = "CHARGEMENT — %s" % _order.vehicle_name()
@@ -129,6 +129,16 @@ func _clamp_cursor() -> void:
 	_cursor.x = clampi(_cursor.x, 0, maxi(0, cols - bb.x))
 	_cursor.y = clampi(_cursor.y, 0, maxi(0, rows - bb.y))
 
+# Fait réapparaître la pièce courante en haut de la grille, centrée horizontalement —
+# le joueur la descend ensuite façon Tetris.
+func _spawn_cursor() -> void:
+	var offs := _current_offsets()
+	_cursor = Vector2i(0, 0)
+	if not offs.is_empty():
+		var bb := CrateShapes.size_of(offs)
+		_cursor.x = maxi(0, (cols - bb.x) / 2)
+	_clamp_cursor()
+
 func _abs_cells(anchor: Vector2i) -> Array:
 	var cells := []
 	for o in _current_offsets():
@@ -157,7 +167,7 @@ func _try_place() -> void:
 	_placed.append(cells)
 	_i += 1
 	_rot = 0
-	_clamp_cursor()
+	_spawn_cursor()
 	if _i >= _queue.size():
 		_finish(true)
 
@@ -171,7 +181,7 @@ func _undo_last() -> void:
 		_cell_color[idx] = Color(0, 0, 0, 0)
 	_i -= 1
 	_rot = 0
-	_clamp_cursor()
+	_spawn_cursor()
 
 # Couleur BU, légèrement teintée par forme ; les caisses BONUS tirent vers le blanc pour
 # se distinguer visuellement des obligatoires.

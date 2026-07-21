@@ -69,9 +69,10 @@ B2/B3 pour déclencher le mini-jeu de chargement.
 
 ### Mini-jeu de chargement (puzzle de rangement)
 
-Le camion a une grille (VL 6×4, PL 8×6). Une **file de caisses** aux formes variées doit y être
-rangée. Les formes sont définies dans `scripts/CrateShapes.gd` : `dot`, `duo`, `line3`, `square`,
-`ell` (L), `tee` (T).
+Le camion a une grille **verticale** (plus haute que large : VL 4×6, PL 6×8). Une **file de
+caisses** aux formes variées doit y être rangée ; chaque nouvelle caisse apparaît **en haut** de
+la grille et se descend façon Tetris. Les formes sont définies dans `scripts/CrateShapes.gd` :
+`dot`, `duo`, `line3`, `square`, `ell` (L), `tee` (T).
 
 - Les **N premières caisses sont OBLIGATOIRES** (N = `order.crates_required`, 3 à 5 selon le
   camion) ; les **2-3 suivantes sont des caisses BONUS** (facultatives, tirent vers le blanc à

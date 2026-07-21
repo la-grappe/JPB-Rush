@@ -40,5 +40,7 @@ func vehicle_name() -> String:
 	return "PL" if vehicle == Vehicle.PL else "VL"
 
 # Volume du camion pour le mini-jeu de chargement : (colonnes, rangées).
+# Grille orientée verticalement (plus haute que large) : on empile les caisses du haut
+# vers le bas, façon Tetris.
 func truck_grid() -> Vector2i:
-	return Vector2i(8, 6) if vehicle == Vehicle.PL else Vector2i(6, 4)
+	return Vector2i(6, 8) if vehicle == Vehicle.PL else Vector2i(4, 6)
