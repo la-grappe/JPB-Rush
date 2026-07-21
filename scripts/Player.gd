@@ -10,10 +10,12 @@ const BODY_SIZE := Vector2(36, 36)
 
 var carried: int = 0
 var carried_color: Color = Color("f4d35e")
+var carried_broken: bool = false        # charge en panne → réparation SAV requise
 var bounds: Rect2 = Rect2(Vector2.ZERO, Vector2(1280, 720))
 
 var _body: ColorRect
 var _count_label: Label
+var _broken_label: Label
 
 func _ready() -> void:
 	collision_layer = 1
@@ -36,6 +38,13 @@ func _ready() -> void:
 	_count_label.position = Vector2(-BODY_SIZE.x * 0.5, -BODY_SIZE.y)
 	_count_label.add_theme_font_size_override("font_size", 16)
 	add_child(_count_label)
+
+	_broken_label = Label.new()
+	_broken_label.text = "SAV !"
+	_broken_label.position = Vector2(-BODY_SIZE.x * 0.5, -BODY_SIZE.y * 2.0)
+	_broken_label.add_theme_font_size_override("font_size", 16)
+	_broken_label.add_theme_color_override("font_color", Color("ff5a5a"))
+	add_child(_broken_label)
 	_update_visual()
 
 func _physics_process(_delta: float) -> void:
@@ -56,8 +65,14 @@ func pick_crates(count: int, color: Color) -> void:
 
 func clear_crates() -> void:
 	carried = 0
+	carried_broken = false
+	_update_visual()
+
+func set_broken(broken: bool) -> void:
+	carried_broken = broken
 	_update_visual()
 
 func _update_visual() -> void:
 	_count_label.text = "x%d" % carried if carried > 0 else ""
 	_body.color = carried_color if carried > 0 else Color("f4d35e")
+	_broken_label.visible = carried_broken and carried > 0

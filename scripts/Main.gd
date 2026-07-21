@@ -4,7 +4,7 @@ extends Node2D
 # construction de tout l'arbre (joueur, stations, HUD) en code — la scène .tscn ne
 # contient que ce nœud. Ajouter une station (SAV, audit…) = l'instancier ici.
 
-enum State { OVERWORLD, LOADING, GAMEOVER }
+enum State { OVERWORLD, LOADING, REPAIR, GAMEOVER }
 
 const SCREEN := Vector2(1280, 720)
 const PLAYER_BOUNDS := Rect2(Vector2(30, 30), Vector2(1220, 660))
@@ -17,10 +17,12 @@ var state: int = State.OVERWORLD
 var player: Player
 var _stock: Station
 var _quai: Station
+var _sav: Station
 var _hud: HUD
-var _overlay: CanvasLayer          # calque où vit le mini-jeu de chargement
+var _overlay: CanvasLayer          # calque où vivent les mini-jeux (chargement, réparation)
 
 var _minigame: LoadingMinigame = null
+var _repair: RepairMinigame = null
 var _carried_order = null          # Order en cours de transport / chargement
 var _order_counter: int = 0
 var _spawn_timer: float = FIRST_SPAWN_DELAY
@@ -46,6 +48,12 @@ func _build_world() -> void:
 	_quai.setup(Station.Kind.QUAI, Vector2(200, 300))
 	_quai.position = Vector2(1130, 410)
 	add_child(_quai)
+
+	# Établi SAV : centre-bas (réparation des caisses en panne avant le quai).
+	_sav = Station.new()
+	_sav.setup(Station.Kind.SAV, Vector2(220, 130))
+	_sav.position = Vector2(SCREEN.x * 0.5, 610)
+	add_child(_sav)
 
 	player = Player.new()
 	player.bounds = PLAYER_BOUNDS
@@ -108,6 +116,7 @@ func _spawn_order() -> void:
 
 	order.crates_required = mandatory.size()
 	order.set_shapes(mandatory + bonus)
+	order.needs_repair = randf() < 0.35        # ~1 commande sur 3 part en panne → détour SAV
 	GameState.add_order(order)
 
 func _random_shape_id() -> String:
@@ -134,20 +143,58 @@ func _tick_order_timers(delta: float) -> void:
 # --- Entrées overworld -----------------------------------------------------
 
 func _handle_overworld_input() -> void:
+	# Détour SAV : dès qu'on entre dans la zone SAV en portant une caisse en panne,
+	# le mini-jeu de réparation se déclenche automatiquement.
+	if _sav.player_in_range and player.is_carrying() and _carried_order != null \
+			and _carried_order.needs_repair:
+		_start_repair(_carried_order)
+		return
 	if Input.is_action_just_pressed("pick") and _stock.player_in_range and not player.is_carrying():
 		var order = _next_pickable_order()
 		if order != null:
 			player.pick_crates(order.crates_required, order.color())
+			player.set_broken(order.needs_repair)
 			_carried_order = order
 	elif (Input.is_action_just_pressed("drop") or Input.is_action_just_pressed("action")) \
 			and _quai.player_in_range and player.is_carrying() and _carried_order != null:
-		_start_loading(_carried_order)
+		if _carried_order.needs_repair:
+			_hud.notify("Caisse en panne : passe d'abord par le SAV")
+		else:
+			_start_loading(_carried_order)
 
 func _next_pickable_order():
 	for order in GameState.active_orders:
 		if order != _carried_order:
 			return order
 	return null
+
+# --- Mini-jeu de réparation (SAV) ------------------------------------------
+
+func _start_repair(order) -> void:
+	state = State.REPAIR
+	player.set_physics_process(false)      # overworld figé pendant la réparation
+	_repair = RepairMinigame.new()
+	_repair.setup(order)
+	_repair.finished.connect(_on_repair_finished)
+	_overlay.add_child(_repair)
+
+func _on_repair_finished(success: bool) -> void:
+	if _repair != null:
+		_repair.queue_free()
+		_repair = null
+	var order = _carried_order
+	player.set_physics_process(true)
+	state = State.OVERWORLD
+	if order == null:
+		return
+	if success:
+		order.needs_repair = false
+		player.set_broken(false)           # le joueur continue vers le quai avec la charge réparée
+	else:
+		# Timer écoulé pendant la réparation : commande perdue.
+		player.clear_crates()
+		_carried_order = null
+		GameState.fail_order(order)
 
 # --- Mini-jeu de chargement ------------------------------------------------
 
@@ -183,7 +230,10 @@ func _on_game_over(_final: int) -> void:
 	if _minigame != null:
 		_minigame.queue_free()
 		_minigame = null
-		_carried_order = null
+	if _repair != null:
+		_repair.queue_free()
+		_repair = null
+	_carried_order = null
 
 func _handle_gameover_input() -> void:
 	if Input.is_action_just_pressed("action") or Input.is_action_just_pressed("pick") \

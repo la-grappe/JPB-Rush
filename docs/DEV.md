@@ -64,8 +64,19 @@ Le mapping est défini dans `project.godot` (section `[input]`) et reste éditab
 
 ## Boucle de jeu (slice)
 
-Commande apparaît (haut) → **stock** (gauche) : B1 pour ramasser la charge → **quai** (droite) :
-B2/B3 pour déclencher le mini-jeu de chargement.
+Commande apparaît (haut) → **stock** (gauche) : B1 pour ramasser la charge → *(détour **SAV** au
+centre-bas si la caisse est en panne)* → **quai** (droite) : B2/B3 pour déclencher le mini-jeu de
+chargement.
+
+### Détour SAV (réparation)
+
+Environ **une commande sur trois part en panne** (`order.needs_repair`), signalée par le tag
+`[SAV]` dans la liste des commandes et le marqueur rouge « SAV ! » sur l'avatar qui la porte. Le
+**quai refuse** une caisse en panne. Il faut passer par l'**établi SAV** (centre-bas) : en entrant
+dans la zone, le **mini-jeu de réparation** (barre de timing) se déclenche — appuyer **B3** quand
+le curseur est dans la zone verte. Réussite = caisse réparée, on repart vers le quai ; un raté
+déplace la zone verte (le martelage ne suffit pas). Le timer de la commande continue de décompter
+pendant la réparation : trop lent = camion raté.
 
 ### Mini-jeu de chargement (puzzle de rangement)
 
@@ -100,7 +111,8 @@ la grille et se descend façon Tetris. Les formes sont définies dans `scripts/C
 
 ## Hors slice (branchables ensuite)
 
-Station SAV, audit conformité, retours matériel, renfort, urgences coupe-file, 5 BU, paliers boss.
+Audit conformité, retours matériel, renfort, urgences coupe-file, 5 BU, paliers boss.
+(Station SAV : ✅ implémentée.)
 Les BU et boutons correspondants sont déjà déclarés (voir `BUData.BUS` et l'input map).
 
 ## Export borne (différé)

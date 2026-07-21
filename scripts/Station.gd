@@ -4,17 +4,19 @@ extends Area2D
 # Zone d'interaction réutilisable (commandes / stock / quai). Détecte l'avatar par
 # recouvrement physique et expose `player_in_range`. Construit son propre visuel en code.
 
-enum Kind { ORDERS, STOCK, QUAI }
+enum Kind { ORDERS, STOCK, QUAI, SAV }
 
 const KIND_COLORS := {
 	Kind.ORDERS: Color("2d3b55"),
 	Kind.STOCK: Color("3a5a40"),
 	Kind.QUAI: Color("5a4632"),
+	Kind.SAV: Color("6b3a3a"),
 }
 const KIND_TITLES := {
 	Kind.ORDERS: "COMMANDES",
 	Kind.STOCK: "STOCK",
 	Kind.QUAI: "QUAI",
+	Kind.SAV: "SAV",
 }
 
 var kind: int = Kind.STOCK

@@ -14,6 +14,10 @@ var crates_required: int = 3        # nombre de caisses OBLIGATOIRES à ramasser
 var deadline: float = 30.0          # secondes accordées à la commande
 var time_left: float = 30.0         # décompté par Main.gd
 
+# Caisse défectueuse : détour SAV obligatoire (réparation) avant de pouvoir charger au quai.
+# Passe à false une fois la réparation réussie.
+var needs_repair: bool = false
+
 # File des formes de caisses à charger (ids de CrateShapes.SHAPE_IDS), dans l'ordre.
 # Les `crates_required` premières sont OBLIGATOIRES ; les suivantes sont des caisses BONUS
 # (remplissage facultatif qui gonfle le score). Renseignée par Main via set_shapes().

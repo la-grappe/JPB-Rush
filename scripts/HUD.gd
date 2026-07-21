@@ -9,6 +9,8 @@ var _score_label: Label
 var _missed_label: Label
 var _orders_label: Label
 var _hint_label: Label
+var _notice_label: Label
+var _notice_t: float = 0.0
 var _gameover_panel: Control
 var _gameover_label: Label
 
@@ -21,9 +23,17 @@ func _ready() -> void:
 	_orders_label = _make_label(Vector2(430, 44), 18)
 
 	_hint_label = _make_label(Vector2(24, 680), 16)
-	_hint_label.text = "STOCK (gauche) B1 ramasser   •   QUAI (droite) B2/B3 charger"
+	_hint_label.text = "STOCK (gauche) B1 ramasser   •   SAV (bas) réparer les pannes   •   QUAI (droite) B2/B3 charger"
+
+	_notice_label = _make_label(Vector2(430, 96), 22)
+	_notice_label.add_theme_color_override("font_color", Color("ff5a5a"))
 
 	_build_gameover_panel()
+
+# Message d'alerte transitoire (ex. tentative de charger une caisse en panne).
+func notify(text: String) -> void:
+	_notice_label.text = text
+	_notice_t = 1.4
 
 func _make_label(pos: Vector2, font_size: int) -> Label:
 	var l := Label.new()
@@ -49,10 +59,14 @@ func _build_gameover_panel() -> void:
 	_gameover_label.add_theme_font_size_override("font_size", 40)
 	_gameover_panel.add_child(_gameover_label)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_score_label.text = "Score : %d" % GameState.score
 	_missed_label.text = "Camions ratés : %d / %d" % [GameState.trucks_missed, GameState.MAX_MISSED]
 	_orders_label.text = _orders_text()
+	if _notice_t > 0.0:
+		_notice_t -= delta
+		if _notice_t <= 0.0:
+			_notice_label.text = ""
 	_gameover_panel.visible = GameState.is_game_over
 	if GameState.is_game_over:
 		_gameover_label.text = "GAME OVER\nScore : %d\n\nB1 / B3 / Entrée : rejouer" % GameState.score
@@ -62,7 +76,8 @@ func _orders_text() -> String:
 		return "(en attente…)"
 	var lines := []
 	for order in GameState.active_orders:
-		lines.append("#%d  %s  %s x%d   %4.1f s" % [
+		var tag := "  [SAV]" if order.needs_repair else ""
+		lines.append("#%d  %s  %s x%d   %4.1f s%s" % [
 			order.id, order.vehicle_name(), order.material(),
-			order.crates_required, maxf(order.time_left, 0.0)])
+			order.crates_required, maxf(order.time_left, 0.0), tag])
 	return "\n".join(lines)
