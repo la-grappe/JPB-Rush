@@ -1,0 +1,10 @@
+# Godot 4 — cache d'import et fichiers générés
+.godot/
+
+# Exports
+/export/
+export_presets.cfg
+
+# Divers
+*.translation
+.DS_Store
